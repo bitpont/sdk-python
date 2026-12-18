@@ -1,2 +1,93 @@
-# sdk-python
-Read 40 public Bitpont market resources in Python. Includes typed errors and bounded pagination.
+# Bitpont for Python
+
+Read public market data with Python 3.10+ and the standard library. The client
+uses HTTPS GET requests and needs no API key or wallet. It has no trading,
+signing, account or transaction methods.
+
+## Try a live read
+
+From the repository root, list GMX markets or browse two small pages of the
+Hyperliquid perpetuals directory. Both examples work without installation.
+
+```sh
+python -m examples.gmx_markets
+python -m examples.hyperliquid_directory
+```
+
+To use the client in another project, install this checkout in your Python
+environment with `python -m pip install .`. The distribution is
+`bitpont-sdk` and the import is `bitpont`.
+
+```python
+from bitpont import BitpontClient
+
+client = BitpontClient(timeout=30)
+result = client.read("gmx.markets")
+print(result.state, result.freshness, result.observed_at_ms)
+if result.state == "available":
+    for market in result.data["markets"]:
+        print(market["symbol"], market["address"])
+```
+
+## Find a resource
+
+`bitpont.SUPPORTED_RESOURCES` lists the market reads this client accepts.
+Use `client.resources()` for Bitpont's broader catalogue, parameter schemas
+and current request budgets. Provider availability can change.
+
+| What to read | Python call |
+| --- | --- |
+| Bridge token identities | `client.read("bridge.tokens", chainId="evm:1", q="USDC")` |
+| Pendle markets | `client.read("pendle.markets", network="ethereum", expired=0)` |
+| Earn opportunities | `client.read("earn.opportunities", network="base", limit=5)` |
+
+Use the [API parameter names](https://www.bitpont.com/developers/api-reference/)
+exactly, including case. Values may be strings or integers. Pass decimal
+amounts as strings and binary flags as `1` or `0`.
+
+## Keep pages and timestamps together
+
+```python
+for page in client.pages("hyperliquid.directory", kind="perp", limit=3, max_pages=2):
+    print(page.request_id, page.state, page.observed_at_ms)
+    if page.state != "available":
+        break
+    for item in page.data["items"]:
+        print(item["market"], item["label"])
+```
+
+`pages()` requests each page on demand and preserves the original filters.
+It follows the service's page number or cursor until there is no continuation
+or the required `max_pages` bound is reached. A repeated token raises
+`ResponseError`. A page limit can leave more results on the server.
+
+Each `ReadResult` retains the provider's data fields and units in `data`.
+Check `state` even after HTTP 200. Partial or stale data can still be present.
+`observed_at_ms` is the source timestamp in Unix milliseconds. A value of
+`None` means the source time is unknown. Use `served_at_ms` and
+`cached_at_ms` only for server and cache timing. A market read is an
+estimate or observation, never an executable order.
+
+## Handle failures
+
+The client makes one request per read, with a 30-second socket timeout by
+default and a 2 MiB response limit. It does not retry automatically.
+
+- `APIError` exposes HTTP `status`, `code`, `request_id`, `retryable`,
+  `retry_after` and `rate_limit_remaining`. Optional fields can be `None`.
+  Budget and delay headers are returned as strings. Respect `Retry-After`
+  before requesting again. See the [GMX example](examples/gmx_markets.py).
+- `TransportError` covers network and timeout failures. `ResponseError`
+  indicates invalid JSON, unexpected response metadata or a pagination loop.
+  All three inherit from `BitpontError`.
+- Unsupported resources and parameter names raise `ValueError` locally.
+  Unsupported value types raise `TypeError`. The API validates required
+  parameters and their permitted values.
+
+Run the offline tests with `python -m unittest discover -s tests -v`.
+
+[Access and limits](https://www.bitpont.com/developers/free-access/) ·
+[Error guide](https://www.bitpont.com/developers/errors/) ·
+[Public integration materials license](LICENSE)
+
+[First contribution](CONTRIBUTING.md#a-first-contribution) · [License](LICENSE) · [Security](SECURITY.md)

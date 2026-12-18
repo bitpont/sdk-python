@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bitpont-sdk"
+version = "0.1.0"
+description = "Read Bitpont public market data from Python"
+readme = "README.md"
+requires-python = ">=3.10"
+license-files = ["LICENSE"]
+authors = [{ name = "Bitpont" }]
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3 :: Only",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Documentation = "https://www.bitpont.com/developers/free-access/"
+Repository = "https://github.com/bitpont/sdk-python"
+Issues = "https://github.com/bitpont/sdk-python/issues"
+
+[tool.setuptools]
+packages = ["bitpont"]
+
+[tool.setuptools.package-data]
+bitpont = ["py.typed"]

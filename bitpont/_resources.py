@@ -1,0 +1,48 @@
+"""Public market reads from /api/v1/resources. Keep account operations out."""
+
+# Names use the API's exact casing. The server validates required fields and values.
+_PARAMETERS = {
+    "aave.reserve": "network",
+    "boros.market": "marketId",
+    "boros.markets": "cursor matured",
+    "bridge.networks": "",
+    "bridge.tokens": "chainId q",
+    "connected-vaults.market": "protocol network vault",
+    "connected-vaults.markets": "protocol network cursor",
+    "earn.opportunities": "q network protocol category sort stable executable page limit",
+    "fluid-credit.markets": "cursor",
+    "gmx.chart": "market interval",
+    "gmx.markets": "",
+    "hyperliquid.book": "kind dex market",
+    "hyperliquid.chart": "kind dex market interval",
+    "hyperliquid.depth": "kind dex market side size toleranceBps",
+    "hyperliquid.directory": "q kind dex page limit",
+    "hyperliquid.markets": "kind dex",
+    "hyperliquid.snapshot": "kind dex market",
+    "jupiter-lending.vault": "vaultId",
+    "jupiter-lending.vaults": "",
+    "liquidity-v4.pool": "network token0 token1 fee poolSpacing hooks",
+    "liquidity.pool": "network protocol token0 token1 fee",
+    "llamalend.markets": "cursor",
+    "marinade.state": "",
+    "morpho.markets": "network cursor",
+    "options.contract": "currency instrument",
+    "options.contracts": "currency page limit",
+    "ostium.candles": "pairId resolution",
+    "ostium.market": "pairId",
+    "ostium.markets": "cursor",
+    "ostium.prices": "",
+    "ostium.quote": "pairId",
+    "pendle.markets": "network cursor expired",
+    "site.search": "q network group page limit",
+    "solana-earn.products": "provider",
+    "solana-earn.providers": "",
+    "solana-liquidity.pool": "provider address",
+    "solana-liquidity.pools": "provider token0 token1",
+    "solana-perps.book": "marketIndex",
+    "solana-perps.markets": "",
+    "sparklend.markets": "",
+}
+
+PARAMETERS = {name: frozenset(fields.split()) for name, fields in _PARAMETERS.items()}
+SUPPORTED_RESOURCES = frozenset(PARAMETERS)
