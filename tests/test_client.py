@@ -7,6 +7,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 
+from examples import gmx_markets, hyperliquid_directory
 from examples.pendle_markets import list_markets
 
 from bitpont import (
@@ -136,6 +137,54 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(len(pages), 2)
         query = urlsplit(self.send.call_args.args[0].full_url).query
         self.assertEqual(parse_qs(query), {"cursor": ["a+b=/"], "network": ["ethereum"]})
+
+    def test_gmx_example_skips_unavailable_markets_with_or_without_an_address(self):
+        address = "0x" + "1" * 40
+        self.send.return_value = market(data={"network": "arbitrum", "markets": [
+            {"available": True, "symbol": "ETH/USD", "address": address},
+            {"available": False, "symbol": "INACTIVE", "address": "0x" + "2" * 40},
+            {"available": False, "symbol": "MISSING"},
+        ]})
+        with redirect_stdout(io.StringIO()) as output:
+            gmx_markets.main()
+        self.assertIn(f"arbitrum ETH/USD {address}", output.getvalue())
+        self.assertNotIn("INACTIVE", output.getvalue())
+        self.assertNotIn("MISSING", output.getvalue())
+        self.send.assert_called_once()
+
+    def test_gmx_example_rejects_a_malformed_available_row_before_listing(self):
+        self.send.return_value = market(data={"network": "arbitrum", "markets": [
+            {"available": True, "symbol": "ETH/USD", "address": "0x" + "a" * 40},
+            {"available": True, "symbol": "BROKEN"},
+        ]})
+        with redirect_stdout(io.StringIO()) as output:
+            with self.assertRaisesRegex(SystemExit, "GMX market identity"):
+                gmx_markets.main()
+        self.assertNotIn("ETH/USD", output.getvalue())
+        self.send.assert_called_once()
+
+    def test_gmx_example_ignores_stale_data_even_if_available(self):
+        self.send.return_value = market(freshness="stale", data={"network": "arbitrum", "markets": [
+            {"available": True, "symbol": "OLD", "address": "0x" + "1" * 40},
+        ]})
+        with redirect_stdout(io.StringIO()) as output:
+            gmx_markets.main()
+        self.assertNotIn("OLD", output.getvalue())
+        self.assertIn("stale", output.getvalue())
+        self.send.assert_called_once()
+
+    def test_hyperliquid_example_stops_before_following_a_stale_page(self):
+        self.send.side_effect = [
+            market("hyperliquid.directory", freshness="stale",
+                   data={"items": [{"market": "OLD", "label": "OLD"}]},
+                   pagination={"requestParameter": "page", "next": 2}),
+            directory(None),
+        ]
+        with redirect_stdout(io.StringIO()) as output:
+            hyperliquid_directory.main()
+        self.assertNotIn("OLD", output.getvalue())
+        self.assertIn("stale", output.getvalue())
+        self.send.assert_called_once()
 
     def test_pendle_example_bounds_pages_and_preserves_filters_and_times(self):
         first, second = "0x" + "1" * 40, "0x" + "2" * 40

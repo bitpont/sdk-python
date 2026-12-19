@@ -31,9 +31,10 @@ from bitpont import BitpontClient
 client = BitpontClient(timeout=30)
 result = client.read("gmx.markets")
 print(result.state, result.freshness, result.observed_at_ms)
-if result.state == "available":
+if result.state == "available" and result.freshness != "stale":
     for market in result.data["markets"]:
-        print(market["symbol"], market["address"])
+        if market.get("available") is True:
+            print(result.data["network"], market["symbol"], market["address"])
 ```
 
 ## Find a resource
@@ -56,8 +57,8 @@ amounts as strings and binary flags as `1` or `0`.
 
 ```python
 for page in client.pages("hyperliquid.directory", kind="perp", limit=3, max_pages=2):
-    print(page.request_id, page.state, page.observed_at_ms)
-    if page.state != "available":
+    print(page.request_id, page.state, page.freshness, page.observed_at_ms)
+    if page.state != "available" or page.freshness == "stale":
         break
     for item in page.data["items"]:
         print(item["market"], item["label"])
@@ -69,7 +70,10 @@ or the required `max_pages` bound is reached. A repeated token raises
 `ResponseError`. A page limit can leave more results on the server.
 
 Each `ReadResult` retains the provider's data fields and units in `data`.
-Check `state` even after HTTP 200. Partial or stale data can still be present.
+Check both `state` and `freshness` even after HTTP 200. An available response
+can contain stale observations. Individual GMX markets with `available: false`
+can also omit their address. The [GMX example](examples/gmx_markets.py)
+checks every eligible identity before printing market rows.
 `observed_at_ms` is the source timestamp in Unix milliseconds. A value of
 `None` means the source time is unknown. Use `served_at_ms` and
 `cached_at_ms` only for server and cache timing. A market read is an
