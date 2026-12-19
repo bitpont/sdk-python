@@ -72,11 +72,19 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def _finite_number(text: str) -> float:
+    # Python's JSON decoder accepts NaN, Infinity and overflowing exponents by default.
+    value = float(text)
+    if not math.isfinite(value):
+        raise ResponseError("Non-finite number in Bitpont response")
+    return value
+
+
 def _decode(raw: bytes) -> dict[str, Any]:
     if len(raw) > _MAX_BYTES:
         raise ResponseError("Response exceeds the 2 MiB size limit")
     try:
-        body = json.loads(raw.decode("utf-8"))
+        body = json.loads(raw.decode("utf-8"), parse_constant=_finite_number, parse_float=_finite_number)
     except (ValueError, RecursionError) as exc:
         raise ResponseError("Expected a UTF-8 JSON response") from exc
     if not isinstance(body, dict):
@@ -127,6 +135,8 @@ class BitpontClient:
                         body = {}
                     raise APIError(exc.code, body, exc.headers) from exc
             with response:
+                if response.status == 206:
+                    raise ResponseError("Unexpected partial HTTP response")
                 return _decode(response.read(_MAX_BYTES + 1)), response.headers
         except (HTTPException, OSError) as exc:
             raise TransportError("Could not retrieve Bitpont data") from exc

@@ -6,6 +6,7 @@ from email.message import Message
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
+from urllib.response import addinfourl
 
 from examples import gmx_markets, hyperliquid_directory
 from examples.pendle_markets import list_markets
@@ -22,6 +23,7 @@ from bitpont import (
 class Reply(io.BytesIO):
     def __init__(self, value):
         super().__init__(value if isinstance(value, bytes) else json.dumps(value).encode())
+        self.status = 200
         self.headers = Message()
         self.headers["RateLimit-Remaining"] = "27"
         self.headers["X-Request-ID"] = "from-header"
@@ -49,6 +51,25 @@ def pendle(address, observed, token, *, state="available", network="ethereum"):
     return market("pendle.markets", state=state, observedAt=observed,
                   data={"network": network, "markets": [{"address": address}]},
                   pagination={"requestParameter": "cursor", "next": token})
+
+
+class HostedTransportTests(unittest.TestCase):
+    def test_redirects_stop_after_one_public_request(self):
+        # Keep the actual urllib redirect policy, replacing only the HTTPS exchange.
+        for status in (301, 302, 303, 307, 308):
+            with self.subTest(status=status), patch("urllib.request.getproxies", return_value={}), \
+                    patch("urllib.request.HTTPSHandler.https_open") as send:
+                url = "https://www.bitpont.com/api/v1/resources"
+                headers = Message()
+                headers["Location"] = "https://example.invalid/resources"
+                reply = addinfourl(io.BytesIO(b""), headers, url, status)
+                reply.msg = "Redirect"
+                send.return_value = reply
+                with self.assertRaises(APIError) as caught:
+                    BitpontClient().resources()
+                self.assertEqual(caught.exception.status, status)
+                send.assert_called_once()
+                self.assertEqual(send.call_args.args[0].full_url, url)
 
 
 class ClientTests(unittest.TestCase):
@@ -257,6 +278,21 @@ class ClientTests(unittest.TestCase):
             self.send.return_value = response
             with self.assertRaises(ResponseError):
                 self.client.read("gmx.markets")
+
+    def test_unsolicited_partial_http_content_cannot_appear_available(self):
+        self.send.return_value = market()
+        self.send.return_value.status = 206
+        with self.assertRaisesRegex(ResponseError, "partial HTTP"):
+            self.client.read("gmx.markets")
+        self.send.assert_called_once()
+
+    def test_nonfinite_market_values_are_not_returned(self):
+        for number in (b"NaN", b"Infinity", b"-Infinity", b"1e400"):
+            with self.subTest(number=number):
+                raw = market(data={"value": "number"}).getvalue().replace(b'"number"', number)
+                self.send.return_value = Reply(raw)
+                with self.assertRaises(ResponseError):
+                    self.client.read("gmx.markets")
 
     def test_rate_limit_is_not_retried(self):
         reply = Reply({"code": "RATE_LIMITED", "error": "Slow down", "retryable": True})

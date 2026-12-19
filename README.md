@@ -1,7 +1,8 @@
 # Bitpont for Python
 
 Read public market data with Python 3.10+ and the standard library. The client
-uses HTTPS GET requests and needs no API key or wallet. It has no trading,
+sends GET requests to `https://www.bitpont.com/api/v1` and refuses redirects.
+It needs no API key or wallet. It has no trading,
 signing, account or transaction methods.
 
 [Open the GMX market list on Bitpont.com](https://www.bitpont.com/api/v1/read/gmx.markets) to see the JSON behind the Python example. Look for `data.network` and `data.markets`. The [API quickstart](https://www.bitpont.com/developers/quickstart/) covers a first request and the [API reference](https://www.bitpont.com/developers/api-reference/) lists the other reads.
@@ -83,6 +84,8 @@ estimate or observation, never an executable order.
 
 The client makes one request per read, with a 30-second socket timeout by
 default and a 2 MiB response limit. It does not retry automatically.
+It rejects unsolicited HTTP 206 responses and non-finite numeric values.
+An HTTP 200 result can still report `state="partial"` for limited market coverage.
 
 - `APIError` exposes HTTP `status`, `code`, `request_id`, `retryable`,
   `retry_after` and `rate_limit_remaining`. Optional fields can be `None`.
