@@ -1,10 +1,13 @@
 import io
 import json
 import unittest
+from contextlib import redirect_stdout
 from email.message import Message
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
+
+from examples.pendle_markets import list_markets
 
 from bitpont import (
     APIError,
@@ -39,6 +42,12 @@ def market(resource="gmx.markets", **overrides):
 def directory(token):
     return market("hyperliquid.directory", data={"items": []},
                   pagination={"requestParameter": "page", "next": token})
+
+
+def pendle(address, observed, token, *, state="available", network="ethereum"):
+    return market("pendle.markets", state=state, observedAt=observed,
+                  data={"network": network, "markets": [{"address": address}]},
+                  pagination={"requestParameter": "cursor", "next": token})
 
 
 class ClientTests(unittest.TestCase):
@@ -127,6 +136,61 @@ class ClientTests(unittest.TestCase):
         self.assertEqual(len(pages), 2)
         query = urlsplit(self.send.call_args.args[0].full_url).query
         self.assertEqual(parse_qs(query), {"cursor": ["a+b=/"], "network": ["ethereum"]})
+
+    def test_pendle_example_bounds_pages_and_preserves_filters_and_times(self):
+        first, second = "0x" + "1" * 40, "0x" + "2" * 40
+        self.send.side_effect = [
+            pendle(first, 1735689600000, "25"),
+            pendle(second, 1735689660000, "50"),
+        ]
+        with redirect_stdout(io.StringIO()) as output:
+            list_markets(self.client)
+        self.assertEqual(self.send.call_count, 2)
+        for call, extra in zip(self.send.call_args_list, [{}, {"cursor": ["25"]}]):
+            url = urlsplit(call.args[0].full_url)
+            self.assertEqual(url.path, "/api/v1/read/pendle.markets")
+            self.assertEqual(parse_qs(url.query), {"network": ["ethereum"], "expired": ["0"], **extra})
+        self.assertEqual(output.getvalue().splitlines(), [
+            f"ethereum | {first} | observed 1735689600000 ms",
+            f"ethereum | {second} | observed 1735689660000 ms",
+        ])
+
+    def test_pendle_example_stops_at_last_cursor_and_labels_unknown_time(self):
+        self.send.return_value = pendle("0x" + "a" * 40, None, None)
+        with redirect_stdout(io.StringIO()) as output:
+            list_markets(self.client)
+        self.assertIn("observed unknown", output.getvalue())
+        self.send.assert_called_once()
+
+    def test_pendle_example_skips_incomplete_pages_and_stops(self):
+        address = "0x" + "b" * 40
+        for state in ("partial", "stale"):
+            with self.subTest(state=state), redirect_stdout(io.StringIO()) as output:
+                self.send.reset_mock()
+                self.send.return_value = pendle(address, None, "25", state=state)
+                list_markets(self.client)
+                self.assertIn(state, output.getvalue())
+                self.assertNotIn(address, output.getvalue())
+                self.send.assert_called_once()
+
+    def test_pendle_example_skips_stale_observations_even_if_available(self):
+        self.send.return_value = market(
+            "pendle.markets", freshness="stale",
+            data={"network": "ethereum", "markets": [{"address": "0x" + "1" * 40}]},
+            pagination={"requestParameter": "cursor", "next": "25"},
+        )
+        with redirect_stdout(io.StringIO()) as output:
+            list_markets(self.client)
+        self.assertIn("stale", output.getvalue())
+        self.assertNotIn("0x", output.getvalue())
+        self.send.assert_called_once()
+
+    def test_pendle_example_rejects_bad_identity(self):
+        for page in (pendle("0x1", None, None),
+                     pendle("0x" + "1" * 40, None, None, network="base")):
+            self.send.return_value = page
+            with self.assertRaises(ResponseError):
+                list_markets(self.client)
 
     def test_repeated_page_detected_even_as_string(self):
         self.send.side_effect = [directory(2), directory("1")]

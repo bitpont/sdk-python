@@ -8,13 +8,18 @@ signing, account or transaction methods.
 
 ## Try a live read
 
-From the repository root, list GMX markets or browse two small pages of the
-Hyperliquid perpetuals directory. Both examples work without installation.
+Run these examples from the repository root without installation.
 
 ```sh
 python -m examples.gmx_markets
 python -m examples.hyperliquid_directory
+python -m examples.pendle_markets --live
 ```
+
+The [Pendle example](examples/pendle_markets.py) reads up to two pages of
+active Ethereum markets. It prints the network, market address and source
+time for each row. It stops before using a partial or stale page, or when
+there is no next cursor. Omit `--live` to see help without making a request.
 
 To use the client in another project, install this checkout in your Python
 environment with `python -m pip install .`. The distribution is

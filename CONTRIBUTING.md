@@ -8,7 +8,7 @@ python -m unittest discover -s tests -v
 
 ## A first contribution
 
-Add an example that reads two pages of Pendle markets and displays network, observation time and market address. Include a synthetic page fixture.
+Use the [Pendle example](examples/pendle_markets.py) and its offline page fixtures as a pattern for a bounded public read. Document how to recognize the last page.
 
 Check existing issues before starting. Include the expected behavior, a minimal test and the command you used to verify it. Use fabricated identifiers and amounts. Keep live requests opt-in. Avoid committing private logs, credentials or account data. See [security reporting](SECURITY.md) for private issues.
 
