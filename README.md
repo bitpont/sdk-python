@@ -22,9 +22,20 @@ active Ethereum markets. It prints the network, market address and source
 time for each row. It stops before using a partial or stale page, or when
 there is no next cursor. Omit `--live` to see help without making a request.
 
-To use the client in another project, install this checkout in your Python
-environment with `python -m pip install .`. The distribution is
-`bitpont-sdk` and the import is `bitpont`.
+## Install in another project
+
+With Git installed, use a fresh Python virtual environment to install
+[this revision](https://github.com/bitpont/sdk-python/commit/9c3f818adb640f9e0e9c3376dcf81853854ca93c).
+It rejects unexpected HTTP 206 partial responses and non-finite numeric values.
+
+```sh
+python -m pip install "bitpont-sdk @ git+https://github.com/bitpont/sdk-python.git@9c3f818adb640f9e0e9c3376dcf81853854ca93c"
+```
+
+This revision and the older `v0.1.0` tag both report version `0.1.0`.
+Check the commit hash with `python -m pip freeze`. For a local checkout,
+run `python -m pip install .` from the repository root.
+The distribution is `bitpont-sdk` and the import is `bitpont`.
 
 ```python
 from bitpont import BitpontClient
