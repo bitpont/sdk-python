@@ -4,6 +4,8 @@ Read public market data with Python 3.10+ and the standard library. The client
 uses HTTPS GET requests and needs no API key or wallet. It has no trading,
 signing, account or transaction methods.
 
+[Open the GMX market list on Bitpont.com](https://www.bitpont.com/api/v1/read/gmx.markets) to see the JSON behind the Python example. Look for `data.network` and `data.markets`. The [API quickstart](https://www.bitpont.com/developers/quickstart/) covers a first request and the [API reference](https://www.bitpont.com/developers/api-reference/) lists the other reads.
+
 ## Try a live read
 
 From the repository root, list GMX markets or browse two small pages of the
