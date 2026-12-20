@@ -22,6 +22,16 @@ active Ethereum markets. It prints the network, market address and source
 time for each row. It stops before using a partial or stale page, or when
 there is no next cursor. Omit `--live` to see help without making a request.
 
+Open [Ethereum Pendle markets on Bitpont Earn](https://www.bitpont.com/earn/pendle/markets/ethereum/).
+Match the contract address and maturity against `address` and `expiry` in the
+[first page of active markets](https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum&expired=0).
+Markets with the same underlying token can mature on different dates.
+
+To check the same data in an AI client, [connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
+Inspect `bitpont_read_pendle_markets` with `bitpont_getTool`. If it is public and
+read-only, approve just the lookup with `{"network":"ethereum","expired":"0"}`.
+Stop if the result is stale or incomplete.
+
 ## Install in another project
 
 With Git installed, use a fresh Python virtual environment to install
@@ -59,7 +69,7 @@ and current request budgets. Provider availability can change.
 | --- | --- |
 | Bridge token identities | `client.read("bridge.tokens", chainId="evm:1", q="USDC")` |
 | Pendle markets | `client.read("pendle.markets", network="ethereum", expired=0)` |
-| Earn opportunities | `client.read("earn.opportunities", network="base", limit=5)` |
+| [Explore Earn on Bitpont](https://www.bitpont.com/earn/explore/) | `client.read("earn.opportunities", network="base", limit=5)` |
 
 Use the [API parameter names](https://www.bitpont.com/developers/api-reference/)
 exactly, including case. Values may be strings or integers. Pass decimal
