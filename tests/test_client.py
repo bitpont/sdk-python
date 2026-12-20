@@ -3,7 +3,8 @@ import json
 import unittest
 from contextlib import redirect_stdout
 from email.message import Message
-from unittest.mock import patch
+from http.client import HTTPResponse, IncompleteRead
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlsplit
 from urllib.response import addinfourl
@@ -54,6 +55,40 @@ def pendle(address, observed, token, *, state="available", network="ethereum"):
 
 
 class HostedTransportTests(unittest.TestCase):
+    @staticmethod
+    def http_response(status, body, missing):
+        # Exercise the real bounded HTTP reader without opening a socket.
+        sock = Mock()
+        headers = (f"HTTP/1.1 {status}\r\nContent-Length: {len(body) + missing}\r\n"
+                   "X-Request-ID: from-header\r\nRetry-After: 15\r\n\r\n")
+        sock.makefile.return_value = io.BytesIO(headers.encode() + body)
+        response = HTTPResponse(sock)
+        response.begin()
+        return response
+
+    @patch("urllib.request.HTTPSHandler.https_open")
+    def test_valid_json_in_a_short_http_body_is_not_a_complete_read(self, send):
+        body = market().getvalue()
+        send.return_value = self.http_response("200 OK", body, missing=12)
+        with self.assertRaises(TransportError) as caught:
+            BitpontClient().read("gmx.markets")
+        self.assertIsInstance(caught.exception.__cause__, IncompleteRead)
+        send.assert_called_once()
+
+        send.return_value = self.http_response("200 OK", body, missing=0)
+        self.assertEqual(BitpontClient().read("gmx.markets").state, "available")
+
+    @patch("urllib.request.HTTPSHandler.https_open")
+    def test_short_error_body_preserves_status_and_headers_only(self, send):
+        body = b'{"retryable":true,"requestId":"from-body"}'
+        send.return_value = self.http_response("429 Too Many Requests", body, missing=1)
+        with self.assertRaises(APIError) as caught:
+            BitpontClient().resources()
+        error = caught.exception
+        self.assertEqual((error.status, error.request_id, error.retry_after), (429, "from-header", "15"))
+        self.assertIsNone(error.retryable)
+        send.assert_called_once()
+
     def test_redirects_stop_after_one_public_request(self):
         # Keep the actual urllib redirect policy, replacing only the HTTPS exchange.
         for status in (301, 302, 303, 307, 308):

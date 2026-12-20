@@ -5,7 +5,7 @@ import math
 from collections.abc import Iterator
 from dataclasses import dataclass
 from email.message import Message
-from http.client import HTTPException
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -80,9 +80,14 @@ def _finite_number(text: str) -> float:
     return value
 
 
-def _decode(raw: bytes) -> dict[str, Any]:
+def _read_json(response: HTTPResponse | HTTPError) -> dict[str, Any]:
+    raw = response.read(_MAX_BYTES + 1)
     if len(raw) > _MAX_BYTES:
         raise ResponseError("Response exceeds the 2 MiB size limit")
+    # A bounded HTTPResponse.read() can return early without raising IncompleteRead.
+    remaining = getattr(response, "length", None)
+    if remaining:
+        raise IncompleteRead(raw, remaining)
     try:
         body = json.loads(raw.decode("utf-8"), parse_constant=_finite_number, parse_float=_finite_number)
     except (ValueError, RecursionError) as exc:
@@ -130,14 +135,14 @@ class BitpontClient:
                 # Even a plain-text gateway error may carry a useful Retry-After.
                 with exc:
                     try:
-                        body = _decode(exc.read(_MAX_BYTES + 1))
+                        body = _read_json(exc)
                     except (ResponseError, HTTPException, OSError):
                         body = {}
                     raise APIError(exc.code, body, exc.headers) from exc
             with response:
                 if response.status == 206:
                     raise ResponseError("Unexpected partial HTTP response")
-                return _decode(response.read(_MAX_BYTES + 1)), response.headers
+                return _read_json(response), response.headers
         except (HTTPException, OSError) as exc:
             raise TransportError("Could not retrieve Bitpont data") from exc
 
