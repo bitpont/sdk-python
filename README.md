@@ -21,6 +21,8 @@ lists allowed parameters and pagination rules.
 | Perpetual market identifiers | [Hyperliquid markets](https://www.bitpont.com/api/v1/read/hyperliquid.markets?kind=perp) | `client.read("hyperliquid.markets", kind="perp")` |
 | Vaults on Solana | [Jupiter Lend](https://www.bitpont.com/api/v1/read/jupiter-lending.vaults) | `client.read("jupiter-lending.vaults")` |
 
+In the [Python request generator](https://www.bitpont.com/developers/api-reference/?resource=hyperliquid.markets#api-explorer), switch `kind` from **Not set** to **spot**. See [用 Python 区分省略参数、空字符串和指定值](examples/query-parameters.zh-CN.md) for a worked example in Chinese. You can compare the URLs offline before making a request.
+
 ## Try a live read
 
 Run these examples from the repository root without installation.
