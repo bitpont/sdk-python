@@ -7,6 +7,20 @@ signing, account or transaction methods.
 
 [Open the GMX market list on Bitpont.com](https://www.bitpont.com/api/v1/read/gmx.markets) to see the JSON behind the Python example. Look for `data.network` and `data.markets`. The [API quickstart](https://www.bitpont.com/developers/quickstart/) covers a first request and the [API reference](https://www.bitpont.com/developers/api-reference/) lists the other reads.
 
+## Choose a public GET request
+
+Open the response in your browser or pass the same parameters to `client.read`.
+Each example makes one request. The [resource catalog](https://www.bitpont.com/api/v1/resources)
+lists allowed parameters and pagination rules.
+
+| What to inspect | Browser | Python |
+|---|---|---|
+| USDC supply on Ethereum | [Aave reserve](https://www.bitpont.com/api/v1/read/aave.reserve?network=ethereum) | `client.read("aave.reserve", network="ethereum")` |
+| Collateral and loan tokens on Base | [Morpho markets](https://www.bitpont.com/api/v1/read/morpho.markets?network=base) | `client.read("morpho.markets", network="base")` |
+| Maturities on Ethereum | [Pendle markets](https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum&expired=0) | `client.read("pendle.markets", network="ethereum", expired="0")` |
+| Perpetual market identifiers | [Hyperliquid markets](https://www.bitpont.com/api/v1/read/hyperliquid.markets?kind=perp) | `client.read("hyperliquid.markets", kind="perp")` |
+| Vaults on Solana | [Jupiter Lend](https://www.bitpont.com/api/v1/read/jupiter-lending.vaults) | `client.read("jupiter-lending.vaults")` |
+
 ## Try a live read
 
 Run these examples from the repository root without installation.
@@ -35,11 +49,13 @@ Stop if the result is stale or incomplete.
 ## Install in another project
 
 With Git installed, use a fresh Python virtual environment to install
-[this revision](https://github.com/bitpont/sdk-python/commit/9c3f818adb640f9e0e9c3376dcf81853854ca93c).
-It rejects unexpected HTTP 206 partial responses and non-finite numeric values.
+[this revision](https://github.com/bitpont/sdk-python/commit/53ad8a02120f1778671664cc051dcabeeb165134).
+It rejects unexpected HTTP 206 responses, non-finite numeric values and
+responses shorter than their declared `Content-Length`, even when the
+received bytes form valid JSON.
 
 ```sh
-python -m pip install "bitpont-sdk @ git+https://github.com/bitpont/sdk-python.git@9c3f818adb640f9e0e9c3376dcf81853854ca93c"
+python -m pip install "bitpont-sdk @ git+https://github.com/bitpont/sdk-python.git@53ad8a02120f1778671664cc051dcabeeb165134"
 ```
 
 This revision and the older `v0.1.0` tag both report version `0.1.0`.
@@ -53,7 +69,7 @@ from bitpont import BitpontClient
 client = BitpontClient(timeout=30)
 result = client.read("gmx.markets")
 print(result.state, result.freshness, result.observed_at_ms)
-if result.state == "available" and result.freshness != "stale":
+if result.state == "available" and result.freshness == "observed" and result.observed_at_ms:
     for market in result.data["markets"]:
         if market.get("available") is True:
             print(result.data["network"], market["symbol"], market["address"])
@@ -112,7 +128,10 @@ An HTTP 200 result can still report `state="partial"` for limited market coverag
   `retry_after` and `rate_limit_remaining`. Optional fields can be `None`.
   Budget and delay headers are returned as strings. Respect `Retry-After`
   before requesting again. See the [GMX example](examples/gmx_markets.py).
-- `TransportError` covers network and timeout failures. `ResponseError`
+- A short HTTP 200 body raises `TransportError`. For a short HTTP error
+  body, `APIError` retains the HTTP status and header details while
+  discarding the incomplete payload.
+- `TransportError` also covers network and timeout failures. `ResponseError`
   indicates invalid JSON, unexpected response metadata or a pagination loop.
   All three inherit from `BitpontError`.
 - Unsupported resources and parameter names raise `ValueError` locally.
