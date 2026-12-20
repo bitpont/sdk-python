@@ -115,6 +115,19 @@ class ClientTests(unittest.TestCase):
         self.send = patcher.start().return_value.open
         self.client = BitpontClient(timeout=12)
 
+    def test_market_kind_omitted_blank_or_selected(self):
+        base = "https://www.bitpont.com/api/v1/read/hyperliquid.markets"
+        # Inspect the request only. An encoded blank need not be a valid API choice.
+        for params, suffix in [({}, ""), ({"kind": ""}, "?kind="),
+                               ({"kind": "spot"}, "?kind=spot"), ({"kind": "perp"}, "?kind=perp")]:
+            with self.subTest(params=params):
+                self.send.return_value = market("hyperliquid.markets")
+                self.client.read("hyperliquid.markets", **params)
+                self.assertEqual(self.send.call_args.args[0].full_url, base + suffix)
+        with self.assertRaises(TypeError):
+            self.client.read("hyperliquid.markets", kind=None)
+        self.assertEqual(self.send.call_count, 4)
+
     def test_read_preserves_source_cache_and_server_timestamps(self):
         self.send.return_value = market(cachedAt=1750000000100, requestId="from-body")
         result = self.client.read("gmx.markets")
