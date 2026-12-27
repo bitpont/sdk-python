@@ -125,7 +125,7 @@ class BitpontClient:
             _API + path,
             headers={
                 "Accept": "application/json, application/problem+json",
-                "User-Agent": "bitpont-sdk/0.1.0 (+https://github.com/bitpont/sdk-python)",
+                "User-Agent": "bitpont-sdk/0.1.1 (+https://github.com/bitpont/sdk-python)",
             },
         )
         try:
