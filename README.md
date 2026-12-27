@@ -51,17 +51,17 @@ Stop if the result is stale or incomplete.
 ## Install in another project
 
 With Git installed, use a fresh Python virtual environment to install
-[this revision](https://github.com/bitpont/sdk-python/commit/53ad8a02120f1778671664cc051dcabeeb165134).
+[version 0.1.1](https://github.com/bitpont/sdk-python/releases/tag/v0.1.1).
 It rejects unexpected HTTP 206 responses, non-finite numeric values and
 responses shorter than their declared `Content-Length`, even when the
 received bytes form valid JSON.
 
 ```sh
-python -m pip install "bitpont-sdk @ git+https://github.com/bitpont/sdk-python.git@53ad8a02120f1778671664cc051dcabeeb165134"
+python -m pip install "bitpont-sdk @ git+https://github.com/bitpont/sdk-python.git@v0.1.1"
+python -m pip show bitpont-sdk
 ```
 
-This revision and the older `v0.1.0` tag both report version `0.1.0`.
-Check the commit hash with `python -m pip freeze`. For a local checkout,
+Check that the installed version is `0.1.1`. See the [changelog](CHANGELOG.md) for upgrade details. For a local checkout,
 run `python -m pip install .` from the repository root.
 The distribution is `bitpont-sdk` and the import is `bitpont`.
 
