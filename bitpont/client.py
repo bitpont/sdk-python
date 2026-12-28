@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from email.message import Message
@@ -15,6 +16,8 @@ from ._resources import PARAMETERS
 
 _API = "https://www.bitpont.com/api/v1"
 _MAX_BYTES = 2 * 1024 * 1024
+# Public /resources page parameters use ASCII decimal numbers from 1 through 10000.
+_PAGE = re.compile(r"[1-9][0-9]{0,3}|10000")
 
 
 class BitpontError(Exception):
@@ -108,6 +111,8 @@ def _pagination(resource: str, value: Any) -> Pagination | None:
     token = value["next"]
     if token is not None and (type(token) not in (str, int) or token == ""):
         raise ResponseError("Invalid pagination token")
+    if parameter == "page" and token is not None and not _PAGE.fullmatch(str(token)):
+        raise ResponseError("Invalid next page number")
     return Pagination(parameter, token)
 
 
@@ -204,4 +209,6 @@ class BitpontClient:
             seen.add(str(current))
             if str(page.next) in seen:
                 raise ResponseError("Repeated pagination token")
+            if page.parameter == "page" and _PAGE.fullmatch(str(current)) and int(page.next) < int(current):
+                raise ResponseError("Pagination moved backward")
             params[page.parameter] = page.next

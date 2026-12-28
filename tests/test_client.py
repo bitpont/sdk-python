@@ -310,6 +310,32 @@ class ClientTests(unittest.TestCase):
             with self.assertRaises(ResponseError):
                 list_markets(self.client)
 
+    def test_invalid_page_cannot_trigger_another_request(self):
+        for token in (0, -1, 10001, "0", "02", "10001", " 2", "2\n", "٢", "abc", 2.0, False):
+            with self.subTest(token=token):
+                self.send.reset_mock()
+                self.send.side_effect = [directory(token), directory(None)]
+                with self.assertRaises(ResponseError):
+                    list(self.client.pages("hyperliquid.directory", max_pages=2))
+                self.send.assert_called_once()
+
+    def test_page_cannot_move_behind_explicit_start(self):
+        self.send.side_effect = [directory("8"), directory(None)]
+        with self.assertRaisesRegex(ResponseError, "backward"):
+            list(self.client.pages("hyperliquid.directory", page="10", max_pages=3))
+        self.send.assert_called_once()
+
+    def test_upper_page_boundary_is_valid_as_number_or_string(self):
+        for token in (10000, "10000"):
+            with self.subTest(token=token):
+                self.send.reset_mock()
+                self.send.side_effect = [directory(token), directory(None)]
+                pages = list(self.client.pages("hyperliquid.directory", page=9999, max_pages=2))
+                self.assertEqual(len(pages), 2)
+                self.assertEqual(pages[0].pagination.next, token)
+                self.assertEqual(parse_qs(urlsplit(self.send.call_args.args[0].full_url).query),
+                                 {"page": ["10000"]})
+
     def test_repeated_page_detected_even_as_string(self):
         self.send.side_effect = [directory(2), directory("1")]
         with self.assertRaisesRegex(ResponseError, "Repeated"):

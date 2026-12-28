@@ -107,7 +107,10 @@ for page in client.pages("hyperliquid.directory", kind="perp", limit=3, max_page
 `pages()` requests each page on demand and preserves the original filters.
 It follows the service's page number or cursor until there is no continuation
 or the required `max_pages` bound is reached. A repeated token raises
-`ResponseError`. A page limit can leave more results on the server.
+`ResponseError`. In this checkout, the client also rejects invalid next page
+numbers and stops before requesting an earlier page. Page numbers range
+from 1 through 10,000. Cursors stay opaque. A page limit can leave more
+results on the server.
 
 Each `ReadResult` retains the provider's data fields and units in `data`.
 Check both `state` and `freshness` even after HTTP 200. An available response
