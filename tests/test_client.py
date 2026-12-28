@@ -11,6 +11,7 @@ from urllib.response import addinfourl
 
 from examples import gmx_markets, hyperliquid_directory
 from examples.pendle_markets import list_markets
+from examples.funding_discovery import inspect_funding
 
 from bitpont import (
     APIError,
@@ -114,6 +115,79 @@ class ClientTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.send = patcher.start().return_value.open
         self.client = BitpontClient(timeout=12)
+
+    def test_public_funding_reads_match_the_catalogue(self):
+        for resource, params, query in [
+            ("hyperliquid.routing", {}, ""),
+            ("hyperliquid.withdrawal-cursor", {}, ""),
+            ("options.funding", {}, ""),
+            ("options.funding", {"currency": "ETH", "managerId": 1, "amount": "12.345600"},
+             "?currency=ETH&managerId=1&amount=12.345600"),
+        ]:
+            with self.subTest(resource=resource, params=params):
+                self.assertIn(resource, SUPPORTED_RESOURCES)
+                self.send.return_value = market(resource)
+                self.client.read(resource, **params)
+                request = self.send.call_args.args[0]
+                self.assertEqual(request.get_method(), "GET")
+                self.assertEqual(request.full_url, "https://www.bitpont.com/api/v1/read/" + resource + query)
+                self.assertIsNone(request.data)
+                self.assertFalse(request.has_header("Authorization"))
+        self.assertEqual(self.send.call_count, 4)
+
+    def test_funding_discovery_rejects_wallet_fields_and_floats_locally(self):
+        for resource in ("hyperliquid.routing", "hyperliquid.withdrawal-cursor", "options.funding"):
+            for field in ("account", "wallet", "recipient", "signature"):
+                with self.subTest(resource=resource, field=field), self.assertRaises(ValueError):
+                    self.client.read(resource, **{field: "private"})
+        with self.assertRaises(ValueError):
+            self.client.read("options.funding", manager_id=1)
+        with self.assertRaises(TypeError):
+            self.client.read("options.funding", amount=12.3456)
+        self.send.assert_not_called()
+
+    def test_discovery_example_preserves_distinct_route_names_and_arbitrum_block(self):
+        self.send.side_effect = [
+            market("hyperliquid.routing", data={"depositRoute": "one", "withdrawalRoute": "two"}),
+            market("hyperliquid.withdrawal-cursor", data={"chainId": 42161, "startBlock": 123}),
+        ]
+        routing = inspect_funding(self.client, "routing")
+        self.assertEqual((routing["depositRoute"], routing["withdrawalRoute"]), ("one", "two"))
+        cursor = inspect_funding(self.client, "cursor")
+        self.assertEqual((cursor["chainId"], cursor["startBlock"]), (42161, 123))
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_discovery_example_rejects_stale_or_incomplete_reads_and_wrong_chains(self):
+        for fields in ({"state": "partial"}, {"state": "stale"}, {"freshness": "unknown"},
+                       {"freshness": "stale"}, {"observedAt": None}, {"observedAt": 0}):
+            self.send.return_value = market("hyperliquid.routing", **fields,
+                                            data={"depositRoute": "one", "withdrawalRoute": "two"})
+            with self.subTest(fields=fields), self.assertRaises(ResponseError):
+                inspect_funding(self.client, "routing")
+        for chain, block in ((1, 123), (42161, -1), (42161, True), (42161, "123")):
+            self.send.return_value = market("hyperliquid.withdrawal-cursor",
+                                            data={"chainId": chain, "startBlock": block})
+            with self.subTest(chain=chain, block=block), self.assertRaises(ResponseError):
+                inspect_funding(self.client, "cursor")
+        self.send.return_value = market("hyperliquid.routing", data={"depositRoute": "one"})
+        with self.assertRaises(ResponseError):
+            inspect_funding(self.client, "routing")
+
+    def test_options_example_checks_collateral_identity_and_preserves_a_negative_result(self):
+        manager = {"managerId": 1, "underlyings": ["ETH"], "meetsMinimum": False}
+        data = {"state": "available", "network": "ethereum", "chainId": 1, "token": "USDC",
+                "tokenAddress": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", "decimals": 6,
+                "amountAtomic": "12345600", "managers": [manager]}
+        self.send.return_value = market("options.funding", data=data)
+        self.assertIs(inspect_funding(self.client, "options")["meetsMinimum"], False)
+        for changes in ({"network": "base"}, {"chainId": 10}, {"tokenAddress": "0x" + "0" * 40},
+                        {"decimals": 18}, {"amountAtomic": "12345601"}, {"state": "unavailable"},
+                        {"managers": []}, {"managers": [{**manager, "managerId": True}]},
+                        {"managers": [{**manager, "underlyings": ["BTC"]}]},
+                        {"managers": [{**manager, "meetsMinimum": None}]}):
+            self.send.return_value = market("options.funding", data={**data, **changes})
+            with self.subTest(changes=changes), self.assertRaises(ResponseError):
+                inspect_funding(self.client, "options")
 
     def test_market_kind_omitted_blank_or_selected(self):
         base = "https://www.bitpont.com/api/v1/read/hyperliquid.markets"
