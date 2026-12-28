@@ -44,9 +44,38 @@ Match the contract address and maturity against `address` and `expiry` in the
 Markets with the same underlying token can mature on different dates.
 
 To check the same data in an AI client, [connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
-Inspect `bitpont_read_pendle_markets` with `bitpont_getTool`. If it is public and
-read-only, approve just the lookup with `{"network":"ethereum","expired":"0"}`.
+In the default catalogue, call `bitpont_describeTool` with
+`{"tool":"bitpont_read_pendle_markets"}`. If the result confirms public,
+read-only access, approve just the market lookup with `{"network":"ethereum","expired":"0"}`.
 Stop if the result is stale or incomplete.
+
+## Inspect funding data without a wallet
+
+The [funding discovery example](examples/funding_discovery.py) in this checkout
+makes one public GET per command. Leave out `--live` for offline help.
+These three reads require the source checkout until the next SDK release.
+
+| Command from the repository root | What to check |
+| --- | --- |
+| `python -m examples.funding_discovery routing --live` | [Hyperliquid routing](https://www.bitpont.com/api/v1/read/hyperliquid.routing) reports deposit and withdrawal route names separately. |
+| `python -m examples.funding_discovery cursor --live` | The [withdrawal cursor](https://www.bitpont.com/api/v1/read/hyperliquid.withdrawal-cursor) gives a starting block on Arbitrum. It does not confirm that a withdrawal occurred. |
+| `python -m examples.funding_discovery options --live` | [Options funding](https://www.bitpont.com/api/v1/read/options.funding?currency=ETH&managerId=1&amount=12.345600) checks a sample USDC amount for an ETH underlying. |
+
+For the options example, `currency` selects the underlying. The amount is
+denominated in the collateral token. Pass it as a decimal string to preserve
+the six USDC decimal places.
+
+```python
+from bitpont import BitpontClient
+
+result = BitpontClient().read("options.funding", currency="ETH", managerId=1, amount="12.345600")
+```
+
+The example checks for an available response with a source timestamp,
+the Ethereum USDC contract, the requested 12,345,600 atomic units and
+the selected manager. It keeps a reported `false` distinct from a missing
+minimum check. The result says nothing about a particular wallet's balance
+or approval. No transaction is prepared or submitted.
 
 ## Install in another project
 
