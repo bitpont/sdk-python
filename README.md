@@ -43,11 +43,21 @@ Match the contract address and maturity against `address` and `expiry` in the
 [first page of active markets](https://www.bitpont.com/api/v1/read/pendle.markets?network=ethereum&expired=0).
 Markets with the same underlying token can mature on different dates.
 
-To check the same data in an AI client, [connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
-In the default catalogue, call `bitpont_describeTool` with
-`{"tool":"bitpont_read_pendle_markets"}`. If the result confirms public,
-read-only access, approve just the market lookup with `{"network":"ethereum","expired":"0"}`.
-Stop if the result is stale or incomplete.
+To inspect the same market lookup in an AI client, [connect to hosted Bitpont MCP](https://www.bitpont.com/help/ai-agents/connect-bitpont-mcp/).
+The bare URL advertises 15 helpers. Keep the dispatcher disabled for inspection.
+
+1. Search with `bitpont_discoverTools` and `{"q":"Pendle markets","limit":5}`.
+2. If the results include `bitpont_read_pendle_markets`, inspect it with
+   `bitpont_getToolSchema` and `{"name":"bitpont_read_pendle_markets"}`.
+   Check for a public `GET` with scope `discovery:read`, read-only and
+   non-destructive hints, and no wallet requirement.
+
+For a direct read, select `?catalog=full` on the same connection. Follow
+`nextCursor` in `tools/list` until you find `bitpont_read_pendle_markets`.
+Review its inputs and approve only that operation with
+`{"network":"ethereum","expired":"0"}`. MCP expects the string `"0"`
+where the Python example uses the integer `0`. Stop if the tool or its
+permissions differ, or if the result is stale or incomplete.
 
 ## Inspect funding data without a wallet
 
